@@ -62,22 +62,36 @@ export function dosageBblsPerDay(galsPerDay: number, targetPpm: number): number 
   return (galsPerDay * 1_000_000) / (targetPpm * 42)
 }
 
-/**
- * Empirical factor for pipeline mils film dosage
- * (length miles × diameter in × mils × factor → gallons chemical).
- */
-export const MILS_DOSAGE_GAL_FACTOR = 0.4308
+const IN_PER_MIL = 0.001
+const IN_PER_MILE = 5280 * 12
+const IN3_PER_GAL = 231
+
+/** US gallons in one mile of line with a cross-section of 1 in². */
+const GAL_PER_MILE_PER_IN2 = IN_PER_MILE / IN3_PER_GAL
 
 /**
- * Pipeline mils dosage:
- * length (miles) × diameter (in) × target mils × 0.4308 = gallons chemical.
+ * Cross-sectional area (in²) of the film ring on the pipe wall.
+ * The film thickness t reduces the radius from r = D/2 to r − t:
+ * π × (r² − (r − t)²) = π × t × (D − t).
+ * Returns NaN when the film is thicker than the pipe radius.
+ */
+function milsFilmAreaIn2(diameterIn: number, targetMils: number): number {
+  const t = targetMils * IN_PER_MIL
+  if (!(diameterIn >= 0) || !(t >= 0) || t > diameterIn / 2) return NaN
+  return PI * t * (diameterIn - t)
+}
+
+/**
+ * Pipeline mils dosage: gallons of chemical in a film that reduces the
+ * pipe radius by the target thickness over the full line length.
+ * gallons = π × t × (D − t) × length (all in inches) / 231.
  */
 export function milsDosageGallons(
   lengthMiles: number,
   diameterIn: number,
   targetMils: number,
 ): number {
-  return lengthMiles * diameterIn * targetMils * MILS_DOSAGE_GAL_FACTOR
+  return lengthMiles * milsFilmAreaIn2(diameterIn, targetMils) * GAL_PER_MILE_PER_IN2
 }
 
 /** Solve mils dosage for target mils thickness. */
@@ -86,7 +100,14 @@ export function milsDosageTargetMils(
   lengthMiles: number,
   diameterIn: number,
 ): number {
-  return gallons / (lengthMiles * diameterIn * MILS_DOSAGE_GAL_FACTOR)
+  if (!(gallons >= 0) || !(lengthMiles > 0) || !(diameterIn > 0)) return NaN
+  // k = t × (D − t) = gallons / (π × length)
+  const k = gallons / (PI * lengthMiles * GAL_PER_MILE_PER_IN2)
+  const discriminant = diameterIn ** 2 - 4 * k
+  if (discriminant < 0) return NaN
+  // Numerically stable form of (D − √(D² − 4k)) / 2.
+  const t = (2 * k) / (diameterIn + Math.sqrt(discriminant))
+  return t / IN_PER_MIL
 }
 
 /** Solve mils dosage for pipeline diameter (in). */
@@ -95,7 +116,10 @@ export function milsDosageDiameterIn(
   lengthMiles: number,
   targetMils: number,
 ): number {
-  return gallons / (lengthMiles * targetMils * MILS_DOSAGE_GAL_FACTOR)
+  const t = targetMils * IN_PER_MIL
+  if (!(gallons >= 0) || !(lengthMiles > 0) || !(t > 0)) return NaN
+  const diameterIn = gallons / (PI * t * lengthMiles * GAL_PER_MILE_PER_IN2) + t
+  return t > diameterIn / 2 ? NaN : diameterIn
 }
 
 /** Solve mils dosage for pipeline length (miles). */
@@ -104,7 +128,9 @@ export function milsDosageLengthMiles(
   diameterIn: number,
   targetMils: number,
 ): number {
-  return gallons / (diameterIn * targetMils * MILS_DOSAGE_GAL_FACTOR)
+  const galPerMile = milsFilmAreaIn2(diameterIn, targetMils) * GAL_PER_MILE_PER_IN2
+  if (!(gallons >= 0) || !(galPerMile > 0)) return NaN
+  return gallons / galPerMile
 }
 
 /** US gal per ft³ used by the displacement (and related) formulas. */
