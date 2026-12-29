@@ -573,7 +573,7 @@ function renderDosage(
                   unitId: 'mf-len-unit',
                   unitValue: 'miles',
                   solveKey: 'len',
-                  help: 'Pipeline length. Used for line volume (PPM), mils dosage (Film Thickness), and contact time when velocity is included. Mils formula uses miles: length (miles) × diameter (in) × target mils × 0.4308 = gallons.',
+                  help: 'Pipeline length. Used for line volume (PPM), mils dosage (Film Thickness), and contact time when velocity is included. Film volume in gallons = π × (r² − (r − t)²) × length ÷ 231, with radius r, film thickness t, and length in inches.',
                 })}
               </div>
             </div>
@@ -647,7 +647,7 @@ function renderDosage(
                 unitId: 'mf-mils-unit',
                 unitValue: 'mils',
                 solveKey: 'mils',
-                help: 'Target film thickness. Formula uses mils (thousandths of an inch); 1 mil = 25.4 μm.',
+                help: 'Target film thickness on the pipe wall. The film reduces the pipe radius by this amount. 1 mil = 0.001 in = 25.4 μm.',
               })}
               ${field('Treatment duration', {
                 id: 'mf-freq',
@@ -666,7 +666,7 @@ function renderDosage(
               unitValue: 'Gals/Day',
               solveKey: 'gals',
               solved: true,
-              help: 'Continuous: chemical volume (miles × in × mils × 0.4308) divided by treatment duration. Batch: total chemical volume (miles × in × mils × 0.4308).',
+              help: 'Film volume in gallons = π × (r² − (r − t)²) × length ÷ 231, with radius r, film thickness t, and length in inches. Continuous divides this by treatment duration. Batch uses the total volume.',
             })}
           </div>
         </div>
@@ -1467,7 +1467,7 @@ function renderDosage(
             helpSummary.setAttribute('aria-label', 'Explain Volume')
           if (helpBody) {
             helpBody.textContent =
-              'Total chemical volume: length (miles) × diameter (in) × target thickness (mils) × 0.4308.'
+              'Total film volume in gallons = π × (r² − (r − t)²) × length ÷ 231, with radius r, film thickness t, and length in inches.'
           }
           setSelectOptions(galsUnitEl, filmBatchVolumeUnits, 'Gals')
         } else {
@@ -1476,7 +1476,7 @@ function renderDosage(
             helpSummary.setAttribute('aria-label', 'Explain Injection rate')
           if (helpBody) {
             helpBody.textContent =
-              'Chemical volume (miles × in × mils × 0.4308) divided by treatment duration.'
+              'Film volume in gallons = π × (r² − (r − t)²) × length ÷ 231, with radius r, film thickness t, and length in inches, divided by treatment duration.'
           }
           setSelectOptions(galsUnitEl, injectionRateUnits, 'Gals/Day')
         }
